@@ -27,12 +27,13 @@ export default function ContactPage() {
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState([]);
   const [submissionSummary, setSubmissionSummary] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const whatsappUrl = `https://wa.me/919931178910?text=${encodeURIComponent(
     "Hello Pankaj Kumar Financial Services, I would like to connect regarding your services in Bokaro Steel City."
   )}`;
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const nextErrors = [];
 
@@ -59,23 +60,72 @@ export default function ContactPage() {
     }
 
     setErrors([]);
-    const refCode = `REQ-${Date.now().toString(36).toUpperCase()}`;
-    setSubmissionSummary({
-      refCode,
-      name: name.trim(),
-      requestType,
-      serviceLabel:
-        SERVICE_OPTIONS.find((opt) => opt.value === serviceCategory)?.label || serviceCategory,
-      preferredDate,
-      preferredSlot
-    });
+    setSubmitting(true);
+    const serviceLabel =
+      SERVICE_OPTIONS.find((opt) => opt.value === serviceCategory)?.label || serviceCategory;
 
-    setName("");
-    setPhone("");
-    setEmail("");
-    setPreferredDate("");
-    setNotes("");
-    setConsent(false);
+    const endpoint = requestType === "appointment" ? "/api/appointments" : "/api/enquiries";
+    const bodyPayload =
+      requestType === "appointment"
+        ? {
+            name: name.trim(),
+            phone: phone.trim(),
+            email: email.trim(),
+            serviceCategory,
+            preferredDate,
+            preferredSlot,
+            notes: notes.trim(),
+            consent: true
+          }
+        : {
+            name: name.trim(),
+            phone: phone.trim(),
+            email: email.trim(),
+            serviceCategory,
+            notes: notes.trim(),
+            consent: true
+          };
+
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bodyPayload)
+      });
+      const data = await res.json();
+      setSubmissionSummary({
+        refCode: data.referenceCode || `REQ-${Date.now().toString(36).toUpperCase()}`,
+        name: name.trim(),
+        requestType,
+        serviceLabel,
+        preferredDate,
+        preferredSlot,
+        persisted: Boolean(res.ok && data.referenceCode),
+        note:
+          !res.ok && data.error
+            ? `${data.error} (Local preview shown until database is connected.)`
+            : ""
+      });
+    } catch (_err) {
+      setSubmissionSummary({
+        refCode: `REQ-${Date.now().toString(36).toUpperCase()}`,
+        name: name.trim(),
+        requestType,
+        serviceLabel,
+        preferredDate,
+        preferredSlot,
+        persisted: false,
+        note: "Offline preview generated locally (API server not running)."
+      });
+    } finally {
+      setSubmitting(false);
+      setName("");
+      setPhone("");
+      setEmail("");
+      setPreferredDate("");
+      setNotes("");
+      setConsent(false);
+    }
   }
 
   return (
@@ -346,7 +396,9 @@ export default function ContactPage() {
                 className="rounded-xl bg-[#F7F5EF] border border-[#1F756F]/40 p-4 text-xs sm:text-sm text-[#142B45] space-y-1"
               >
                 <p className="font-bold text-[#1F756F]">
-                  Request Preview Recorded (Ref: {submissionSummary.refCode}) — Pending Confirmation
+                  {submissionSummary.persisted
+                    ? `Request Recorded (Ref: ${submissionSummary.refCode}) — Pending Confirmation`
+                    : `Request Preview Recorded (Ref: ${submissionSummary.refCode})`}
                 </p>
                 <p>
                   Name: <strong>{submissionSummary.name}</strong> • Category:{" "}
@@ -355,18 +407,22 @@ export default function ContactPage() {
                     ` • Requested Slot: ${submissionSummary.preferredDate} (${submissionSummary.preferredSlot})`}
                   .
                 </p>
-                <p className="text-xs text-[#5C6875]">
-                  In Phase 6, submissions save to MongoDB, alert pankajlicbokaro@gmail.com and
-                  9931178910, and send booking confirmation email + SMS once accepted in Admin.
-                </p>
+                {submissionSummary.note && (
+                  <p className="text-xs text-[#5C6875]">{submissionSummary.note}</p>
+                )}
               </div>
             )}
 
             <button
               type="submit"
-              className="px-6 py-3 rounded-lg bg-[#1F756F] text-white text-sm font-semibold hover:bg-[#142B45] transition-colors"
+              disabled={submitting}
+              className="px-6 py-3 rounded-lg bg-[#1F756F] text-white text-sm font-semibold hover:bg-[#142B45] transition-colors disabled:opacity-60"
             >
-              {requestType === "appointment" ? "Submit Appointment Request" : "Submit Enquiry"}
+              {submitting
+                ? "Submitting..."
+                : requestType === "appointment"
+                  ? "Submit Appointment Request"
+                  : "Submit Enquiry"}
             </button>
           </form>
         </div>

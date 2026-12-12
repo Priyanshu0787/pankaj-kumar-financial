@@ -39,8 +39,9 @@ export default function BecomeAnAdvisorPage() {
   const [consentToContact, setConsentToContact] = useState(false);
   const [errors, setErrors] = useState([]);
   const [confirmation, setConfirmation] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const validationErrors = [];
 
@@ -67,21 +68,63 @@ export default function BecomeAnAdvisorPage() {
     }
 
     setErrors([]);
-    const refId = `ADV-${Date.now().toString(36).toUpperCase()}`;
-    setConfirmation({
-      refId,
+    setSubmitting(true);
+    const payload = {
       fullName: fullName.trim(),
+      mobileNumber: mobileNumber.trim(),
       cityLocality: cityLocality.trim(),
-      preferredContactTime
-    });
+      email: email.trim(),
+      qualification: qualification.trim(),
+      occupation: occupation.trim(),
+      preferredContactTime,
+      message: message.trim(),
+      consentToContact: true
+    };
 
-    setFullName("");
-    setMobileNumber("");
-    setEmail("");
-    setQualification("");
-    setOccupation("");
-    setMessage("");
-    setConsentToContact(false);
+    try {
+      const res = await fetch("/api/recruitment-applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok && data.referenceCode) {
+        setConfirmation({
+          refId: data.referenceCode,
+          fullName: payload.fullName,
+          cityLocality: payload.cityLocality,
+          preferredContactTime: payload.preferredContactTime,
+          persisted: true
+        });
+      } else {
+        setConfirmation({
+          refId: `ADV-${Date.now().toString(36).toUpperCase()}`,
+          fullName: payload.fullName,
+          cityLocality: payload.cityLocality,
+          preferredContactTime: payload.preferredContactTime,
+          persisted: false,
+          note: data.error || "API/database pending connection; preview generated locally."
+        });
+      }
+    } catch (_err) {
+      setConfirmation({
+        refId: `ADV-${Date.now().toString(36).toUpperCase()}`,
+        fullName: payload.fullName,
+        cityLocality: payload.cityLocality,
+        preferredContactTime: payload.preferredContactTime,
+        persisted: false,
+        note: "Offline preview generated locally (API server not running)."
+      });
+    } finally {
+      setSubmitting(false);
+      setFullName("");
+      setMobileNumber("");
+      setEmail("");
+      setQualification("");
+      setOccupation("");
+      setMessage("");
+      setConsentToContact(false);
+    }
   }
 
   return (
@@ -294,21 +337,26 @@ export default function BecomeAnAdvisorPage() {
               className="rounded-xl bg-[#F7F5EF] border border-[#1F756F]/40 p-4 text-xs sm:text-sm text-[#142B45] space-y-1"
             >
               <p className="font-bold text-[#1F756F]">
-                Application Details Recorded Locally (Ref: {confirmation.refId})
+                {confirmation.persisted
+                  ? `Application Saved (Ref: ${confirmation.refId}) — Stage: New`
+                  : `Local Preview Reference: ${confirmation.refId}`}
               </p>
               <p>
                 Thank you, <strong>{confirmation.fullName}</strong> ({confirmation.cityLocality}).
-                Preferred window: <strong>{confirmation.preferredContactTime}</strong>. Live database
-                storage, admin pipeline sync, and automated email/SMS alerts connect in Phase 6.
+                Preferred window: <strong>{confirmation.preferredContactTime}</strong>.
               </p>
+              {confirmation.note && (
+                <p className="text-xs text-[#5C6875]">{confirmation.note}</p>
+              )}
             </div>
           )}
 
           <button
             type="submit"
-            className="px-6 py-3 rounded-lg bg-[#1F756F] text-white text-sm font-semibold hover:bg-[#142B45] transition-colors"
+            disabled={submitting}
+            className="px-6 py-3 rounded-lg bg-[#1F756F] text-white text-sm font-semibold hover:bg-[#142B45] transition-colors disabled:opacity-60"
           >
-            Submit Advisor Interest
+            {submitting ? "Submitting..." : "Submit Advisor Interest"}
           </button>
         </form>
       </section>

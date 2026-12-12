@@ -15,8 +15,9 @@ export default function FacilityRatingWidget() {
   const [consentGiven, setConsentGiven] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [submittedNote, setSubmittedNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setErrorMsg("");
     setSubmittedNote("");
@@ -30,16 +31,45 @@ export default function FacilityRatingWidget() {
       return;
     }
 
-    setSubmittedNote(
-      `Thank you, ${reviewerName.trim()}. Your ${ratingStars}-star feedback for ${
-        FACILITY_OPTIONS.find((opt) => opt.value === facilityAspect)?.label || "our facility"
-      } is recorded locally for review (${
-        allowPublicDisplay ? "public display requested subject to approval" : "kept private for internal review"
-      }).`
-    );
-    setFeedbackText("");
-    setAllowPublicDisplay(false);
-    setConsentGiven(false);
+    const aspectLabel =
+      FACILITY_OPTIONS.find((opt) => opt.value === facilityAspect)?.label || "our facility";
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/facility-ratings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reviewerName: reviewerName.trim(),
+          ratingStars,
+          facilityAspect,
+          feedbackText: feedbackText.trim(),
+          allowPublicDisplay,
+          consentGiven: true
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSubmittedNote(
+          `Thank you, ${reviewerName.trim()}. Your ${ratingStars}-star feedback for ${aspectLabel} was previewed locally (${
+            data.error || "API/database pending connection"
+          }).`
+        );
+      } else {
+        setSubmittedNote(
+          `Thank you, ${reviewerName.trim()}. Your ${ratingStars}-star feedback for ${aspectLabel} was submitted for admin moderation.`
+        );
+      }
+    } catch (_err) {
+      setSubmittedNote(
+        `Thank you, ${reviewerName.trim()}. Your ${ratingStars}-star feedback for ${aspectLabel} was previewed locally (offline / API not running).`
+      );
+    } finally {
+      setSubmitting(false);
+      setFeedbackText("");
+      setAllowPublicDisplay(false);
+      setConsentGiven(false);
+    }
   }
 
   return (
@@ -183,9 +213,10 @@ export default function FacilityRatingWidget() {
 
         <button
           type="submit"
-          className="px-5 py-2.5 rounded-lg bg-[#1F756F] text-white text-sm font-semibold hover:bg-[#142B45] transition-colors"
+          disabled={submitting}
+          className="px-5 py-2.5 rounded-lg bg-[#1F756F] text-white text-sm font-semibold hover:bg-[#142B45] transition-colors disabled:opacity-60"
         >
-          Submit Facility Feedback
+          {submitting ? "Submitting..." : "Submit Facility Feedback"}
         </button>
       </form>
     </section>

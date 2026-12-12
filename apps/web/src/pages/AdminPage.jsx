@@ -1,5 +1,15 @@
 import { useEffect, useState } from "react";
 
+const RECRUITMENT_STAGES = [
+  "New",
+  "Contacted",
+  "Interested",
+  "Meeting scheduled",
+  "In process",
+  "Onboarded",
+  "Not proceeding"
+];
+
 export default function AdminPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [adminUser, setAdminUser] = useState(null);
@@ -26,6 +36,11 @@ export default function AdminPage() {
   const [faqs, setFaqs] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
 
+  const [enquiries, setEnquiries] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [ratings, setRatings] = useState([]);
+
   const [newAchievement, setNewAchievement] = useState({
     title: "",
     yearLabel: "",
@@ -43,22 +58,35 @@ export default function AdminPage() {
     isPublished: true
   });
 
-  async function loadCmsOverview() {
+  async function loadCmsAndWorkflows() {
     setStatusBanner("");
     try {
-      const res = await fetch("/api/admin/cms/overview", { credentials: "include" });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatusBanner(data.error || "CMS database not connected yet.");
+      const [cmsRes, wfRes] = await Promise.all([
+        fetch("/api/admin/cms/overview", { credentials: "include" }),
+        fetch("/api/admin/workflows", { credentials: "include" })
+      ]);
+
+      const cmsData = await cmsRes.json();
+      if (!cmsRes.ok) {
+        setStatusBanner(cmsData.error || "Database not connected yet.");
         return;
       }
-      if (data.profile) setProfile((prev) => ({ ...prev, ...data.profile }));
-      setServices(Array.isArray(data.services) ? data.services : []);
-      setAchievements(Array.isArray(data.achievements) ? data.achievements : []);
-      setFaqs(Array.isArray(data.faqs) ? data.faqs : []);
-      setAuditLogs(Array.isArray(data.auditLogs) ? data.auditLogs : []);
+
+      if (cmsData.profile) setProfile((prev) => ({ ...prev, ...cmsData.profile }));
+      setServices(Array.isArray(cmsData.services) ? cmsData.services : []);
+      setAchievements(Array.isArray(cmsData.achievements) ? cmsData.achievements : []);
+      setFaqs(Array.isArray(cmsData.faqs) ? cmsData.faqs : []);
+      setAuditLogs(Array.isArray(cmsData.auditLogs) ? cmsData.auditLogs : []);
+
+      if (wfRes.ok) {
+        const wfData = await wfRes.json();
+        setEnquiries(Array.isArray(wfData.enquiries) ? wfData.enquiries : []);
+        setAppointments(Array.isArray(wfData.appointments) ? wfData.appointments : []);
+        setApplications(Array.isArray(wfData.applications) ? wfData.applications : []);
+        setRatings(Array.isArray(wfData.ratings) ? wfData.ratings : []);
+      }
     } catch (_err) {
-      setStatusBanner("Unable to reach API for CMS overview.");
+      setStatusBanner("Unable to reach API for CMS and workflow data.");
     }
   }
 
@@ -70,7 +98,7 @@ export default function AdminPage() {
         if (!active) return;
         if (data && data.authenticated) {
           setAdminUser(data.admin);
-          loadCmsOverview();
+          loadCmsAndWorkflows();
         }
         setAuthChecked(true);
       })
@@ -102,7 +130,7 @@ export default function AdminPage() {
       }
       setPassword("");
       setAdminUser(data.admin);
-      await loadCmsOverview();
+      await loadCmsAndWorkflows();
     } catch (_err) {
       setAuthError("Unable to reach login endpoint.");
     }
@@ -119,7 +147,6 @@ export default function AdminPage() {
 
   async function handleSaveProfile(e) {
     e.preventDefault();
-    setStatusBanner("");
     const res = await fetch("/api/admin/cms/profile", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -131,9 +158,8 @@ export default function AdminPage() {
       setStatusBanner(data.error || "Failed to save profile.");
       return;
     }
-    if (data.profile) setProfile((prev) => ({ ...prev, ...data.profile }));
     setStatusBanner("Business profile saved.");
-    await loadCmsOverview();
+    await loadCmsAndWorkflows();
   }
 
   async function handleCreateAchievement(e) {
@@ -148,9 +174,8 @@ export default function AdminPage() {
       credentials: "include",
       body: JSON.stringify(newAchievement)
     });
-    const data = await res.json();
     if (!res.ok) {
-      setStatusBanner(data.error || "Failed to create achievement item.");
+      setStatusBanner("Failed to create achievement item.");
       return;
     }
     setNewAchievement({
@@ -163,7 +188,7 @@ export default function AdminPage() {
       isPublished: false
     });
     setStatusBanner("Achievement item created.");
-    await loadCmsOverview();
+    await loadCmsAndWorkflows();
   }
 
   async function handleToggleAchievement(item) {
@@ -173,35 +198,91 @@ export default function AdminPage() {
       credentials: "include",
       body: JSON.stringify({ isPublished: !item.isPublished })
     });
-    const data = await res.json();
-    if (!res.ok) {
-      setStatusBanner(data.error || "Failed to toggle publication state.");
-      return;
+    if (res.ok) {
+      setStatusBanner("Achievement publication updated.");
+      await loadCmsAndWorkflows();
     }
-    setStatusBanner("Achievement publication status updated.");
-    await loadCmsOverview();
   }
 
   async function handleCreateFaq(e) {
     e.preventDefault();
-    if (!newFaq.question.trim() || !newFaq.answer.trim()) {
-      setStatusBanner("FAQ question and answer are required.");
-      return;
-    }
+    if (!newFaq.question.trim() || !newFaq.answer.trim()) return;
     const res = await fetch("/api/admin/cms/faqs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify(newFaq)
     });
-    const data = await res.json();
-    if (!res.ok) {
-      setStatusBanner(data.error || "Failed to create FAQ.");
-      return;
+    if (res.ok) {
+      setNewFaq({ question: "", answer: "", category: "General", isPublished: true });
+      setStatusBanner("FAQ added.");
+      await loadCmsAndWorkflows();
     }
-    setNewFaq({ question: "", answer: "", category: "General", isPublished: true });
-    setStatusBanner("FAQ item created.");
-    await loadCmsOverview();
+  }
+
+  async function handleUpdateEnquiryStatus(id, status) {
+    const res = await fetch(`/api/admin/workflows/enquiries/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ status })
+    });
+    if (res.ok) {
+      setStatusBanner(`Enquiry status updated to ${status}.`);
+      await loadCmsAndWorkflows();
+    }
+  }
+
+  async function handleUpdateAppointmentStatus(apt, status) {
+    const res = await fetch(`/api/admin/workflows/appointments/${apt._id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        status,
+        confirmedDate: apt.confirmedDate || apt.preferredDate,
+        confirmedSlot: apt.confirmedSlot || apt.preferredSlot
+      })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setStatusBanner(
+        status === "Confirmed"
+          ? `Appointment ${apt.referenceCode} confirmed; user email/SMS confirmation hook ran.`
+          : `Appointment ${apt.referenceCode} updated to ${status}.`
+      );
+      if (data.notificationOutcome) await loadCmsAndWorkflows();
+    }
+  }
+
+  async function handleUpdateCandidateStage(appItem, stage) {
+    const res = await fetch(`/api/admin/workflows/recruitment/${appItem._id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ stage })
+    });
+    if (res.ok) {
+      setStatusBanner(
+        stage === "Meeting scheduled"
+          ? `Candidate ${appItem.referenceCode} moved to Meeting scheduled; confirmation hook ran.`
+          : `Candidate ${appItem.referenceCode} moved to ${stage}.`
+      );
+      await loadCmsAndWorkflows();
+    }
+  }
+
+  async function handleToggleRatingApproval(ratingItem) {
+    const res = await fetch(`/api/admin/workflows/ratings/${ratingItem._id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ isApprovedForPublic: !ratingItem.isApprovedForPublic })
+    });
+    if (res.ok) {
+      setStatusBanner("Facility rating moderation state updated.");
+      await loadCmsAndWorkflows();
+    }
   }
 
   if (!authChecked) {
@@ -288,10 +369,10 @@ export default function AdminPage() {
       <div className="bg-[#142B45] text-white rounded-2xl p-6 sm:p-7 border border-[#B89555]/40 flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="text-xs font-semibold uppercase tracking-widest text-[#B89555]">
-            Admin Dashboard &amp; CMS
+            Admin Dashboard • Workflows &amp; CMS
           </span>
           <h1 className="mt-1 text-2xl sm:text-3xl font-bold">
-            Pankaj Kumar Financial Services CMS
+            Pankaj Kumar Financial Services Operations
           </h1>
           <p className="mt-1 text-xs text-white/80">Signed in as {adminUser.email}</p>
         </div>
@@ -309,6 +390,127 @@ export default function AdminPage() {
           {statusBanner}
         </div>
       )}
+
+      <section className="bg-white border border-[#E3E7E8] rounded-2xl p-6 space-y-4">
+        <h2 className="text-xl font-bold text-[#142B45]">
+          Appointment Requests ({appointments.length})
+        </h2>
+        <div className="divide-y divide-[#E3E7E8] text-xs">
+          {appointments.map((apt) => (
+            <div key={apt._id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-bold text-[#142B45]">
+                  {apt.referenceCode} • {apt.name} ({apt.phone})
+                </p>
+                <p className="text-[#5C6875]">
+                  Requested: {apt.preferredDate} • {apt.preferredSlot} • Status: {apt.status}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleUpdateAppointmentStatus(apt, "Confirmed")}
+                  className="px-3 py-1.5 rounded-lg bg-[#1F756F] text-white font-semibold"
+                >
+                  Confirm &amp; Notify
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleUpdateAppointmentStatus(apt, "Cancelled")}
+                  className="px-3 py-1.5 rounded-lg border border-[#E3E7E8] text-[#5C6875] font-semibold"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="bg-white border border-[#E3E7E8] rounded-2xl p-6 space-y-4">
+        <h2 className="text-xl font-bold text-[#142B45]">
+          7-Stage Advisor Recruitment Pipeline ({applications.length})
+        </h2>
+        <div className="divide-y divide-[#E3E7E8] text-xs">
+          {applications.map((appItem) => (
+            <div key={appItem._id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-bold text-[#142B45]">
+                  {appItem.referenceCode} • {appItem.fullName} ({appItem.mobileNumber})
+                </p>
+                <p className="text-[#5C6875]">
+                  {appItem.cityLocality} • Current Stage: {appItem.stage}
+                </p>
+              </div>
+              <select
+                value={appItem.stage}
+                onChange={(e) => handleUpdateCandidateStage(appItem, e.target.value)}
+                className="rounded-lg border border-[#E3E7E8] bg-[#F7F5EF] px-3 py-1.5 text-xs font-semibold text-[#142B45]"
+              >
+                {RECRUITMENT_STAGES.map((stageName) => (
+                  <option key={stageName} value={stageName}>
+                    {stageName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-[#E3E7E8] rounded-2xl p-6 space-y-3">
+          <h2 className="text-lg font-bold text-[#142B45]">Enquiries ({enquiries.length})</h2>
+          <div className="divide-y divide-[#E3E7E8] text-xs">
+            {enquiries.map((enq) => (
+              <div key={enq._id} className="py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-bold text-[#142B45]">
+                    {enq.referenceCode} • {enq.name}
+                  </p>
+                  <p className="text-[#5C6875]">
+                    {enq.phone} • {enq.serviceCategory} • {enq.status}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleUpdateEnquiryStatus(enq._id, "Contacted")}
+                  className="px-2.5 py-1 rounded border border-[#142B45] font-semibold"
+                >
+                  Mark Contacted
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white border border-[#E3E7E8] rounded-2xl p-6 space-y-3">
+          <h2 className="text-lg font-bold text-[#142B45]">
+            5-Star Facility Ratings Moderation ({ratings.length})
+          </h2>
+          <div className="divide-y divide-[#E3E7E8] text-xs">
+            {ratings.map((rt) => (
+              <div key={rt._id} className="py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-bold text-[#142B45]">
+                    {rt.reviewerName} — {rt.ratingStars} ★
+                  </p>
+                  <p className="text-[#5C6875]">
+                    {rt.facilityAspect} • Permission: {rt.allowPublicDisplay ? "Yes" : "No"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleToggleRatingApproval(rt)}
+                  className="px-2.5 py-1 rounded border border-[#1F756F] text-[#1F756F] font-semibold"
+                >
+                  {rt.isApprovedForPublic ? "Unapprove" : "Approve Public"}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <section className="bg-white border border-[#E3E7E8] rounded-2xl p-6 space-y-4">
         <h2 className="text-xl font-bold text-[#142B45]">Business Profile &amp; Verification</h2>
