@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "test": "node --test src/health.test.js src/models/models.test.js"
+    "test": "node --test src/health.test.js src/models/models.test.js src/models/workflowModels.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
