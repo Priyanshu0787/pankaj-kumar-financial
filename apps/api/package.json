@@ -7,10 +7,11 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "test": "node --test src/health.test.js src/models/models.test.js src/models/workflowModels.test.js src/routes/public.test.js"
+    "test": "node --test src/health.test.js src/models/models.test.js src/models/workflowModels.test.js src/routes/public.test.js src/routes/adminAuth.test.js src/routes/adminCms.test.js"
   },
   "dependencies": {
     "@pankaj/shared": "*",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",

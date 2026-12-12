@@ -1,9 +1,12 @@
 require("dotenv").config({ path: "../../.env" });
 const express = require("express");
+const cookieParser = require("cookie-parser");
 const cors = require("cors");
 const { connectDatabase } = require("./db/connect");
 const healthRouter = require("./routes/health");
 const publicRouter = require("./routes/public");
+const adminAuthRouter = require("./routes/adminAuth");
+const adminCmsRouter = require("./routes/adminCms");
 
 const app = express();
 const port = Number(process.env.API_PORT) || 4000;
@@ -16,9 +19,12 @@ app.use(
   })
 );
 app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
 
 app.use("/api", healthRouter);
 app.use("/api", publicRouter);
+app.use("/api/admin", adminAuthRouter);
+app.use("/api/admin", adminCmsRouter);
 
 app.use((err, _req, res, _next) => {
   console.error("Unhandled API error:", err.message);
