@@ -4,6 +4,7 @@ import Footer from "./components/Footer.jsx";
 import Navbar from "./components/Navbar.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
 import AchievementsPage from "./pages/AchievementsPage.jsx";
+import BecomeAnAdvisorPage from "./pages/BecomeAnAdvisorPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import ServicesPage from "./pages/ServicesPage.jsx";
 
@@ -33,15 +34,7 @@ export default function App() {
             <Route path="/about" element={<AboutPage />} />
             <Route path="/services" element={<ServicesPage />} />
             <Route path="/achievements" element={<AchievementsPage />} />
-            <Route
-              path="/become-an-advisor"
-              element={
-                <RoutePlaceholder
-                  title="Become an Advisor"
-                  subtitle="Advisor recruitment overview, process, and candidate application form (built in Module 3.3)."
-                />
-              }
-            />
+            <Route path="/become-an-advisor" element={<BecomeAnAdvisorPage />} />
             <Route
               path="/faqs"
               element={
