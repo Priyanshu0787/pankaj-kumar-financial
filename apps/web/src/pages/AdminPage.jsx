@@ -17,6 +17,7 @@ export default function AdminPage() {
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
   const [statusBanner, setStatusBanner] = useState("");
+  const [uploadingMedia, setUploadingMedia] = useState(false);
 
   const [profile, setProfile] = useState({
     businessName: "Pankaj Kumar Financial Services",
@@ -47,6 +48,7 @@ export default function AdminPage() {
     category: "trophy_certificate",
     description: "",
     mediaUrl: "",
+    mediaPublicId: "",
     verificationStatus: "unverified_draft",
     isPublished: false
   });
@@ -145,6 +147,53 @@ export default function AdminPage() {
     setStatusBanner("Signed out.");
   }
 
+  async function handleGalleryFileSelect(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    setUploadingMedia(true);
+    setStatusBanner("");
+
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not read image file."));
+        reader.readAsDataURL(file);
+      });
+
+      const base64Data = dataUrl.includes(",") ? dataUrl.split(",").pop() : dataUrl;
+      const res = await fetch("/api/admin/cms/media/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          mimeType: file.type,
+          base64Data
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.mediaUrl) {
+        setStatusBanner(
+          data.error ||
+            "Cloud media upload not configured yet. Set CLOUDINARY_* keys in .env or paste an image URL."
+        );
+        return;
+      }
+
+      setNewAchievement((prev) => ({
+        ...prev,
+        mediaUrl: data.mediaUrl,
+        mediaPublicId: data.mediaPublicId || ""
+      }));
+      setStatusBanner("Redacted image uploaded to cloud media and linked to achievement draft.");
+    } catch (err) {
+      setStatusBanner(err.message || "Image upload failed.");
+    } finally {
+      setUploadingMedia(false);
+    }
+  }
+
   async function handleSaveProfile(e) {
     e.preventDefault();
     const res = await fetch("/api/admin/cms/profile", {
@@ -184,6 +233,7 @@ export default function AdminPage() {
       category: "trophy_certificate",
       description: "",
       mediaUrl: "",
+      mediaPublicId: "",
       verificationStatus: "unverified_draft",
       isPublished: false
     });
@@ -369,7 +419,7 @@ export default function AdminPage() {
       <div className="bg-[#142B45] text-white rounded-2xl p-6 sm:p-7 border border-[#B89555]/40 flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="text-xs font-semibold uppercase tracking-widest text-[#B89555]">
-            Admin Dashboard • Workflows &amp; CMS
+            Admin Dashboard • Media, Workflows &amp; CMS
           </span>
           <h1 className="mt-1 text-2xl sm:text-3xl font-bold">
             Pankaj Kumar Financial Services Operations
@@ -556,11 +606,18 @@ export default function AdminPage() {
       </section>
 
       <section className="bg-white border border-[#E3E7E8] rounded-2xl p-6 space-y-4">
-        <h2 className="text-xl font-bold text-[#142B45]">Trophies &amp; Certificates Gallery CMS</h2>
+        <h2 className="text-xl font-bold text-[#142B45]">
+          Trophies &amp; Certificates Gallery CMS (Redacted Images Only)
+        </h2>
+        <p className="text-xs text-[#5C6875]">
+          Upload redacted JPEG/PNG/WebP images (max 3 MB). Never upload PAN, Aadhaar, bank
+          details, OTPs, passwords, or customer policy documents.
+        </p>
+
         <form onSubmit={handleCreateAchievement} className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
           <input
             type="text"
-            placeholder="Title (e.g., MDRT Certificate 2019)"
+            placeholder="Title (e.g., MDRT Trophy 2019)"
             value={newAchievement.title}
             onChange={(e) => setNewAchievement({ ...newAchievement, title: e.target.value })}
             className="rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
@@ -580,14 +637,21 @@ export default function AdminPage() {
             <option value="unverified_draft">unverified_draft</option>
             <option value="verified_approved">verified_approved</option>
           </select>
-          <input
-            type="text"
-            placeholder="Redacted image URL (optional)"
-            value={newAchievement.mediaUrl}
-            onChange={(e) => setNewAchievement({ ...newAchievement, mediaUrl: e.target.value })}
-            className="sm:col-span-2 rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
-          />
-          <label className="flex items-center gap-2 text-xs text-[#142B45]">
+
+          <div className="sm:col-span-2">
+            <label className="block font-semibold text-[#142B45] mb-1">
+              Upload Redacted Trophy / Certificate Image
+            </label>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleGalleryFileSelect}
+              disabled={uploadingMedia}
+              className="w-full rounded-lg border border-[#E3E7E8] bg-[#F7F5EF] px-3 py-1.5 text-xs"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-xs text-[#142B45] pt-5">
             <input
               type="checkbox"
               checked={newAchievement.isPublished}
@@ -595,19 +659,30 @@ export default function AdminPage() {
             />
             <span>Publish to public gallery</span>
           </label>
+
+          <input
+            type="text"
+            placeholder="Or paste cloud image URL"
+            value={newAchievement.mediaUrl}
+            onChange={(e) => setNewAchievement({ ...newAchievement, mediaUrl: e.target.value })}
+            className="sm:col-span-3 rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+          />
+
           <textarea
             rows={2}
-            placeholder="Description / caption (never include PAN, Aadhaar, bank, or policy numbers)"
+            placeholder="Description / caption (never include PAN, bank, or policy numbers)"
             value={newAchievement.description}
             onChange={(e) => setNewAchievement({ ...newAchievement, description: e.target.value })}
             className="sm:col-span-3 rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
           />
+
           <div className="sm:col-span-3">
             <button
               type="submit"
+              disabled={uploadingMedia}
               className="px-4 py-2 rounded-lg bg-[#142B45] text-white text-xs font-semibold hover:bg-[#1F756F]"
             >
-              Add Achievement Item
+              {uploadingMedia ? "Uploading Image..." : "Add Achievement Item"}
             </button>
           </div>
         </form>

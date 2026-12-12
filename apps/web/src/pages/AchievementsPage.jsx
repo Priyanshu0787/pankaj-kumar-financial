@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-const GALLERY_ITEMS = [
+const FALLBACK_GALLERY_ITEMS = [
   {
     id: "trophy-slot-1",
     title: "Trophy & Recognition Photo Slot 1",
@@ -42,11 +42,45 @@ const FILTERS = [
   { key: "certificates", label: "Redacted Certificates" }
 ];
 
+function mapApiAchievement(item) {
+  const isVerified = item.verificationStatus === "verified_approved";
+  return {
+    id: item._id || item.id,
+    title: item.title,
+    yearLabel: item.yearLabel,
+    category: item.category === "trophy_certificate" ? "certificates" : "trophies",
+    verificationLabel: isVerified
+      ? "Verified & Approved"
+      : "Awaiting Verification / Draft Note",
+    isPublished: item.isPublished !== false,
+    caption: item.description || item.caption || "",
+    imageUrl: item.mediaUrl || item.imageUrl || ""
+  };
+}
+
 export default function AchievementsPage() {
   const [selectedFilter, setSelectedFilter] = useState("all");
   const [activePhoto, setActivePhoto] = useState(null);
+  const [galleryItems, setGalleryItems] = useState(FALLBACK_GALLERY_ITEMS);
 
-  const visibleItems = GALLERY_ITEMS.filter(
+  useEffect(() => {
+    let active = true;
+    fetch("/api/content")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        if (Array.isArray(data.achievements) && data.achievements.length > 0) {
+          setGalleryItems(data.achievements.map(mapApiAchievement));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const visibleItems = galleryItems.filter(
     (item) => item.isPublished && (selectedFilter === "all" || item.category === selectedFilter)
   );
 
@@ -60,16 +94,16 @@ export default function AchievementsPage() {
           Achievements, Trophies &amp; Certificates
         </h1>
         <p className="text-sm sm:text-base text-[#5C6875] leading-relaxed max-w-3xl">
-          This gallery is built to display your real trophy and certificate photographs (redacted
-          for public viewing) alongside key milestones such as LIC service since 1992 and the
-          2001–2020 MDRT span once each certificate and official title is verified.
+          This gallery displays trophy and certificate photographs (redacted for public viewing)
+          alongside key milestones such as LIC service since 1992 and the 2001–2020 MDRT span once
+          each certificate and official title is verified.
         </p>
 
         <div className="rounded-xl bg-[#F7F5EF] border border-[#B89555]/50 p-4 text-xs text-[#142B45]">
           <strong>Verification &amp; Redaction Policy:</strong> Items marked as awaiting verification
-          are shown in draft/preview state until supporting certificates, awarding bodies, and
-          exact titles are confirmed. Only redacted public-facing images should be uploaded—never
-          Aadhaar, PAN, bank details, or customer documents.
+          are shown with verification notes until supporting certificates, awarding bodies, and exact
+          titles are confirmed. Only redacted public-facing images should be uploaded—never PAN,
+          Aadhaar, bank details, or customer documents.
         </div>
       </div>
 
@@ -223,7 +257,7 @@ export default function AchievementsPage() {
                 />
               ) : (
                 <p className="text-xs text-[#5C6875]">
-                  No image file attached yet. Once you add your redacted trophy or certificate image
+                  No image file attached yet. Once you upload a redacted trophy or certificate image
                   in the Admin CMS, it will appear in full view here.
                 </p>
               )}
