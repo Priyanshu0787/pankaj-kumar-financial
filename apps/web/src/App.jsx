@@ -4,6 +4,7 @@ import Footer from "./components/Footer.jsx";
 import Navbar from "./components/Navbar.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
 import AchievementsPage from "./pages/AchievementsPage.jsx";
+import AdminPage from "./pages/AdminPage.jsx";
 import BecomeAnAdvisorPage from "./pages/BecomeAnAdvisorPage.jsx";
 import ContactPage from "./pages/ContactPage.jsx";
 import FaqsPage from "./pages/FaqsPage.jsx";
@@ -16,7 +17,7 @@ function RoutePlaceholder({ title, subtitle }) {
     <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
       <div className="bg-white border border-[#E3E7E8] rounded-2xl p-8 shadow-2xs">
         <span className="inline-block text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-[#142B45] text-[#B89555]">
-          Admin Route
+          Route
         </span>
         <h1 className="mt-4 text-2xl sm:text-3xl font-bold text-[#142B45]">{title}</h1>
         <p className="mt-2 text-sm sm:text-base text-[#5C6875]">{subtitle}</p>
@@ -41,15 +42,7 @@ export default function App() {
             <Route path="/faqs" element={<FaqsPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/privacy-and-disclosures" element={<PrivacyDisclosuresPage />} />
-            <Route
-              path="/admin"
-              element={
-                <RoutePlaceholder
-                  title="Admin Portal"
-                  subtitle="Protected owner dashboard entry (database, authentication, CMS, and workflows built in Phases 4–7)."
-                />
-              }
-            />
+            <Route path="/admin" element={<AdminPage />} />
             <Route
               path="*"
               element={

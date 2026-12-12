@@ -1,0 +1,478 @@
+import { useEffect, useState } from "react";
+
+export default function AdminPage() {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [adminUser, setAdminUser] = useState(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [statusBanner, setStatusBanner] = useState("");
+
+  const [profile, setProfile] = useState({
+    businessName: "Pankaj Kumar Financial Services",
+    advisorName: "Pankaj Kumar",
+    addressLine: "Plot No. KD-15, City Centre, Sector 4, Bokaro Steel City, Jharkhand",
+    phone: "9931178910",
+    email: "pankajlicbokaro@gmail.com",
+    officeHours: "Mon-Sat, 10 AM-6 PM; Sunday closed",
+    licSinceYear: 1992,
+    mdrtYearsSpan: "2001-2020",
+    mdrtConsecutiveYears: 20,
+    verificationStatus: "unverified_draft"
+  });
+
+  const [services, setServices] = useState([]);
+  const [achievements, setAchievements] = useState([]);
+  const [faqs, setFaqs] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+
+  const [newAchievement, setNewAchievement] = useState({
+    title: "",
+    yearLabel: "",
+    category: "trophy_certificate",
+    description: "",
+    mediaUrl: "",
+    verificationStatus: "unverified_draft",
+    isPublished: false
+  });
+
+  const [newFaq, setNewFaq] = useState({
+    question: "",
+    answer: "",
+    category: "General",
+    isPublished: true
+  });
+
+  async function loadCmsOverview() {
+    setStatusBanner("");
+    try {
+      const res = await fetch("/api/admin/cms/overview", { credentials: "include" });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusBanner(data.error || "CMS database not connected yet.");
+        return;
+      }
+      if (data.profile) setProfile((prev) => ({ ...prev, ...data.profile }));
+      setServices(Array.isArray(data.services) ? data.services : []);
+      setAchievements(Array.isArray(data.achievements) ? data.achievements : []);
+      setFaqs(Array.isArray(data.faqs) ? data.faqs : []);
+      setAuditLogs(Array.isArray(data.auditLogs) ? data.auditLogs : []);
+    } catch (_err) {
+      setStatusBanner("Unable to reach API for CMS overview.");
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/auth/me", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        if (data && data.authenticated) {
+          setAdminUser(data.admin);
+          loadCmsOverview();
+        }
+        setAuthChecked(true);
+      })
+      .catch(() => {
+        if (active) setAuthChecked(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    setAuthError("");
+    setStatusBanner("");
+
+    try {
+      const res = await fetch("/api/admin/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || "Sign-in failed.");
+        return;
+      }
+      setPassword("");
+      setAdminUser(data.admin);
+      await loadCmsOverview();
+    } catch (_err) {
+      setAuthError("Unable to reach login endpoint.");
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/admin/auth/logout", {
+      method: "POST",
+      credentials: "include"
+    });
+    setAdminUser(null);
+    setStatusBanner("Signed out.");
+  }
+
+  async function handleSaveProfile(e) {
+    e.preventDefault();
+    setStatusBanner("");
+    const res = await fetch("/api/admin/cms/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(profile)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setStatusBanner(data.error || "Failed to save profile.");
+      return;
+    }
+    if (data.profile) setProfile((prev) => ({ ...prev, ...data.profile }));
+    setStatusBanner("Business profile saved.");
+    await loadCmsOverview();
+  }
+
+  async function handleCreateAchievement(e) {
+    e.preventDefault();
+    if (!newAchievement.title.trim() || !newAchievement.yearLabel.trim() || !newAchievement.description.trim()) {
+      setStatusBanner("Achievement title, year label, and description are required.");
+      return;
+    }
+    const res = await fetch("/api/admin/cms/achievements", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(newAchievement)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setStatusBanner(data.error || "Failed to create achievement item.");
+      return;
+    }
+    setNewAchievement({
+      title: "",
+      yearLabel: "",
+      category: "trophy_certificate",
+      description: "",
+      mediaUrl: "",
+      verificationStatus: "unverified_draft",
+      isPublished: false
+    });
+    setStatusBanner("Achievement item created.");
+    await loadCmsOverview();
+  }
+
+  async function handleToggleAchievement(item) {
+    const res = await fetch(`/api/admin/cms/achievements/${item._id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ isPublished: !item.isPublished })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setStatusBanner(data.error || "Failed to toggle publication state.");
+      return;
+    }
+    setStatusBanner("Achievement publication status updated.");
+    await loadCmsOverview();
+  }
+
+  async function handleCreateFaq(e) {
+    e.preventDefault();
+    if (!newFaq.question.trim() || !newFaq.answer.trim()) {
+      setStatusBanner("FAQ question and answer are required.");
+      return;
+    }
+    const res = await fetch("/api/admin/cms/faqs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(newFaq)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setStatusBanner(data.error || "Failed to create FAQ.");
+      return;
+    }
+    setNewFaq({ question: "", answer: "", category: "General", isPublished: true });
+    setStatusBanner("FAQ item created.");
+    await loadCmsOverview();
+  }
+
+  if (!authChecked) {
+    return (
+      <section className="max-w-4xl mx-auto px-4 sm:px-6 py-12">
+        <div className="bg-white border border-[#E3E7E8] rounded-2xl p-8 text-sm text-[#5C6875]">
+          Checking admin session...
+        </div>
+      </section>
+    );
+  }
+
+  if (!adminUser) {
+    return (
+      <section className="max-w-md mx-auto px-4 sm:px-6 py-14">
+        <div className="bg-white border border-[#E3E7E8] rounded-2xl p-7 sm:p-8 shadow-2xs space-y-5">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-widest text-[#1F756F]">
+              Protected Owner Access
+            </span>
+            <h1 className="mt-1 text-2xl font-bold text-[#142B45]">Admin Sign In</h1>
+            <p className="mt-1.5 text-xs text-[#5C6875]">
+              Single-owner portal for Pankaj Kumar Financial Services. Public account registration is
+              disabled.
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label htmlFor="admin-email" className="block text-xs font-semibold text-[#142B45]">
+                Admin Email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="pankajlicbokaro@gmail.com"
+                className="mt-1.5 w-full rounded-lg border border-[#E3E7E8] bg-[#F7F5EF]/50 px-3.5 py-2.5 text-sm text-[#142B45]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="admin-pass" className="block text-xs font-semibold text-[#142B45]">
+                Password
+              </label>
+              <input
+                id="admin-pass"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-[#E3E7E8] bg-[#F7F5EF]/50 px-3.5 py-2.5 text-sm text-[#142B45]"
+              />
+            </div>
+
+            {authError && (
+              <p role="alert" className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {authError}
+              </p>
+            )}
+
+            {statusBanner && (
+              <p role="status" className="text-xs font-medium text-[#5C6875] bg-[#F7F5EF] border border-[#E3E7E8] rounded-lg px-3 py-2">
+                {statusBanner}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="w-full py-2.5 px-4 rounded-lg bg-[#142B45] text-white text-sm font-semibold hover:bg-[#1F756F] transition-colors"
+            >
+              Sign In to Admin Portal
+            </button>
+          </form>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+      <div className="bg-[#142B45] text-white rounded-2xl p-6 sm:p-7 border border-[#B89555]/40 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-widest text-[#B89555]">
+            Admin Dashboard &amp; CMS
+          </span>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-bold">
+            Pankaj Kumar Financial Services CMS
+          </h1>
+          <p className="mt-1 text-xs text-white/80">Signed in as {adminUser.email}</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold border border-white/20"
+        >
+          Sign Out
+        </button>
+      </div>
+
+      {statusBanner && (
+        <div role="status" className="rounded-xl bg-white border border-[#1F756F]/40 px-4 py-3 text-xs sm:text-sm text-[#142B45]">
+          {statusBanner}
+        </div>
+      )}
+
+      <section className="bg-white border border-[#E3E7E8] rounded-2xl p-6 space-y-4">
+        <h2 className="text-xl font-bold text-[#142B45]">Business Profile &amp; Verification</h2>
+        <form onSubmit={handleSaveProfile} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label className="block font-semibold text-[#142B45]">Business Name</label>
+            <input
+              type="text"
+              value={profile.businessName}
+              onChange={(e) => setProfile({ ...profile, businessName: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-[#142B45]">Verification Status</label>
+            <select
+              value={profile.verificationStatus}
+              onChange={(e) => setProfile({ ...profile, verificationStatus: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+            >
+              <option value="unverified_draft">unverified_draft</option>
+              <option value="verified_approved">verified_approved</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block font-semibold text-[#142B45]">Office Address</label>
+            <input
+              type="text"
+              value={profile.addressLine}
+              onChange={(e) => setProfile({ ...profile, addressLine: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-lg bg-[#1F756F] text-white text-sm font-semibold hover:bg-[#142B45]"
+            >
+              Save Business Profile
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="bg-white border border-[#E3E7E8] rounded-2xl p-6 space-y-4">
+        <h2 className="text-xl font-bold text-[#142B45]">Trophies &amp; Certificates Gallery CMS</h2>
+        <form onSubmit={handleCreateAchievement} className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <input
+            type="text"
+            placeholder="Title (e.g., MDRT Certificate 2019)"
+            value={newAchievement.title}
+            onChange={(e) => setNewAchievement({ ...newAchievement, title: e.target.value })}
+            className="rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+          />
+          <input
+            type="text"
+            placeholder="Year / Span (e.g., 2001-2020)"
+            value={newAchievement.yearLabel}
+            onChange={(e) => setNewAchievement({ ...newAchievement, yearLabel: e.target.value })}
+            className="rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+          />
+          <select
+            value={newAchievement.verificationStatus}
+            onChange={(e) => setNewAchievement({ ...newAchievement, verificationStatus: e.target.value })}
+            className="rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+          >
+            <option value="unverified_draft">unverified_draft</option>
+            <option value="verified_approved">verified_approved</option>
+          </select>
+          <input
+            type="text"
+            placeholder="Redacted image URL (optional)"
+            value={newAchievement.mediaUrl}
+            onChange={(e) => setNewAchievement({ ...newAchievement, mediaUrl: e.target.value })}
+            className="sm:col-span-2 rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+          />
+          <label className="flex items-center gap-2 text-xs text-[#142B45]">
+            <input
+              type="checkbox"
+              checked={newAchievement.isPublished}
+              onChange={(e) => setNewAchievement({ ...newAchievement, isPublished: e.target.checked })}
+            />
+            <span>Publish to public gallery</span>
+          </label>
+          <textarea
+            rows={2}
+            placeholder="Description / caption (never include PAN, Aadhaar, bank, or policy numbers)"
+            value={newAchievement.description}
+            onChange={(e) => setNewAchievement({ ...newAchievement, description: e.target.value })}
+            className="sm:col-span-3 rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+          />
+          <div className="sm:col-span-3">
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-[#142B45] text-white text-xs font-semibold hover:bg-[#1F756F]"
+            >
+              Add Achievement Item
+            </button>
+          </div>
+        </form>
+
+        <div className="divide-y divide-[#E3E7E8] text-xs">
+          {achievements.map((item) => (
+            <div key={item._id} className="py-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-bold text-[#142B45]">{item.title}</p>
+                <p className="text-[#5C6875]">
+                  {item.yearLabel} • {item.verificationStatus}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleToggleAchievement(item)}
+                className="px-3 py-1.5 rounded-lg border border-[#142B45] font-semibold text-[#142B45]"
+              >
+                {item.isPublished ? "Unpublish" : "Publish"}
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-[#E3E7E8] rounded-2xl p-6 space-y-4">
+          <h2 className="text-lg font-bold text-[#142B45]">FAQs ({faqs.length})</h2>
+          <form onSubmit={handleCreateFaq} className="space-y-3 text-xs">
+            <input
+              type="text"
+              placeholder="Question"
+              value={newFaq.question}
+              onChange={(e) => setNewFaq({ ...newFaq, question: e.target.value })}
+              className="w-full rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+            />
+            <textarea
+              rows={2}
+              placeholder="Answer"
+              value={newFaq.answer}
+              onChange={(e) => setNewFaq({ ...newFaq, answer: e.target.value })}
+              className="w-full rounded-lg border border-[#E3E7E8] px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-[#1F756F] text-white font-semibold"
+            >
+              Add FAQ
+            </button>
+          </form>
+        </div>
+
+        <div className="bg-white border border-[#E3E7E8] rounded-2xl p-6 space-y-3">
+          <h2 className="text-lg font-bold text-[#142B45]">Recent Audit Log ({auditLogs.length})</h2>
+          <p className="text-xs text-[#5C6875]">
+            Published services count: {services.length}. Recent admin actions appear below when
+            MongoDB is connected:
+          </p>
+          <ul className="space-y-2 text-xs max-h-48 overflow-y-auto">
+            {auditLogs.map((log) => (
+              <li key={log._id} className="p-2.5 rounded-lg bg-[#F7F5EF] border border-[#E3E7E8]">
+                <strong className="text-[#142B45]">{log.action}</strong> — {log.summary}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </div>
+  );
+}
