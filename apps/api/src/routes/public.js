@@ -14,6 +14,7 @@ const Enquiry = require("../models/Enquiry");
 const Appointment = require("../models/Appointment");
 const RecruitmentApplication = require("../models/RecruitmentApplication");
 const FacilityRating = require("../models/FacilityRating");
+const { notifyAdminOfNewSubmission } = require("../services/notifications");
 
 const router = express.Router();
 
@@ -100,10 +101,19 @@ router.post("/enquiries", async (req, res) => {
       status: "New"
     });
 
+    const notification = await notifyAdminOfNewSubmission({
+      type: "Enquiry",
+      referenceCode: doc.referenceCode,
+      summaryLine: `${doc.name} (${doc.phone}) - ${doc.serviceCategory}`
+    });
+
+    await Enquiry.updateOne({ _id: doc._id }, { $set: { adminNotifiedAt: new Date() } });
+
     return res.status(201).json({
       id: doc._id,
       referenceCode: doc.referenceCode,
-      status: doc.status
+      status: doc.status,
+      notification
     });
   } catch (err) {
     console.error("POST /api/enquiries failed:", err.message);
@@ -164,11 +174,20 @@ router.post("/appointments", async (req, res) => {
       status: "Pending"
     });
 
+    const notification = await notifyAdminOfNewSubmission({
+      type: "Appointment Request",
+      referenceCode: doc.referenceCode,
+      summaryLine: `${doc.name} (${doc.phone}) - ${doc.preferredDate} ${doc.preferredSlot}`
+    });
+
+    await Appointment.updateOne({ _id: doc._id }, { $set: { adminNotifiedAt: new Date() } });
+
     return res.status(201).json({
       id: doc._id,
       referenceCode: doc.referenceCode,
       status: doc.status,
-      notice: "Recorded as an appointment request; confirmation occurs upon office acceptance."
+      notice: "Recorded as an appointment request; confirmation occurs upon office acceptance.",
+      notification
     });
   } catch (err) {
     console.error("POST /api/appointments failed:", err.message);
@@ -223,10 +242,22 @@ router.post("/recruitment-applications", async (req, res) => {
       stage: "New"
     });
 
+    const notification = await notifyAdminOfNewSubmission({
+      type: "Advisor Application",
+      referenceCode: doc.referenceCode,
+      summaryLine: `${doc.fullName} (${doc.mobileNumber}) - ${doc.cityLocality}`
+    });
+
+    await RecruitmentApplication.updateOne(
+      { _id: doc._id },
+      { $set: { adminNotifiedAt: new Date() } }
+    );
+
     return res.status(201).json({
       id: doc._id,
       referenceCode: doc.referenceCode,
-      stage: doc.stage
+      stage: doc.stage,
+      notification
     });
   } catch (err) {
     console.error("POST /api/recruitment-applications failed:", err.message);
