@@ -3,7 +3,9 @@ import CornerAssistant from "./components/CornerAssistant.jsx";
 import Footer from "./components/Footer.jsx";
 import Navbar from "./components/Navbar.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
+import AchievementsPage from "./pages/AchievementsPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
+import ServicesPage from "./pages/ServicesPage.jsx";
 
 function RoutePlaceholder({ title, subtitle }) {
   return (
@@ -29,24 +31,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/about" element={<AboutPage />} />
-            <Route
-              path="/services"
-              element={
-                <RoutePlaceholder
-                  title="Insurance & Financial Services"
-                  subtitle="LIC life-insurance assistance, health insurance, motor insurance, and mutual-fund-related services (built in Module 3.2)."
-                />
-              }
-            />
-            <Route
-              path="/achievements"
-              element={
-                <RoutePlaceholder
-                  title="Achievements & Trophy Gallery"
-                  subtitle="Milestone timeline and redacted trophy/certificate photo showcase (built in Module 3.2)."
-                />
-              }
-            />
+            <Route path="/services" element={<ServicesPage />} />
+            <Route path="/achievements" element={<AchievementsPage />} />
             <Route
               path="/become-an-advisor"
               element={
