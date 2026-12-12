@@ -6,6 +6,7 @@ const ServiceItem = require("../models/ServiceItem");
 const AchievementItem = require("../models/AchievementItem");
 const FaqItem = require("../models/FaqItem");
 const AuditLog = require("../models/AuditLog");
+const { uploadAchievementImage } = require("../services/mediaStorage");
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -24,6 +25,28 @@ async function recordAudit(actorEmail, action, targetType, targetId, summary) {
     summary
   });
 }
+
+router.post("/cms/media/upload", async (req, res) => {
+  const { mimeType, base64Data } = req.body || {};
+  const result = await uploadAchievementImage({ mimeType, base64Data });
+
+  if (!result.uploaded) {
+    return res.status(result.statusCode || 400).json({ error: result.error });
+  }
+
+  await recordAudit(
+    req.admin.email,
+    "ACHIEVEMENT_MEDIA_UPLOADED",
+    "AchievementItem",
+    result.mediaPublicId || "cloud",
+    "Uploaded redacted achievement image to cloud media"
+  );
+
+  return res.status(201).json({
+    mediaUrl: result.mediaUrl,
+    mediaPublicId: result.mediaPublicId
+  });
+});
 
 router.get("/cms/overview", async (_req, res) => {
   if (!isDbConnected()) {

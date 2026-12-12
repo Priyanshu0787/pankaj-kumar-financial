@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const app = require("../index");
+const { validateImagePayload } = require("../services/mediaStorage");
 
 async function withServer(fn) {
   const server = http.createServer(app);
@@ -15,6 +16,20 @@ async function withServer(fn) {
     await new Promise((resolve) => server.close(resolve));
   }
 }
+
+test("validateImagePayload rejects unsupported MIME types and accepts valid small PNG", () => {
+  const bad = validateImagePayload({
+    mimeType: "application/pdf",
+    base64Data: Buffer.from("fake").toString("base64")
+  });
+  assert.equal(bad.valid, false);
+
+  const ok = validateImagePayload({
+    mimeType: "image/png",
+    base64Data: Buffer.from("tiny-redacted-trophy-image").toString("base64")
+  });
+  assert.equal(ok.valid, true);
+});
 
 test("GET /api/admin/cms/overview rejects unauthenticated requests with 401", async () => {
   await withServer(async (baseUrl) => {
