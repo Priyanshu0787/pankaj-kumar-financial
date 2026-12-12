@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "pankaj-kumar-financial",
   "private": true,
   "workspaces": [
@@ -6,6 +6,8 @@
     "packages/*"
   ],
   "scripts": {
-    "test:shared": "node --test packages/shared/src/shared.test.js"
+    "test:shared": "node --test packages/shared/src/shared.test.js",
+    "test:api": "node --test apps/api/src/health.test.js",
+    "build:web": "npm run build --workspace=apps/web"
   }
 }
