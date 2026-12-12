@@ -1,26 +1,20 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import CornerAssistant from "./components/CornerAssistant.jsx";
-import CredentialCrest from "./components/CredentialCrest.jsx";
-import FacilityRatingWidget from "./components/FacilityRatingWidget.jsx";
 import Footer from "./components/Footer.jsx";
 import Navbar from "./components/Navbar.jsx";
+import AboutPage from "./pages/AboutPage.jsx";
+import HomePage from "./pages/HomePage.jsx";
 
-function RoutePlaceholder({ title, subtitle, showHomeExtras = false }) {
+function RoutePlaceholder({ title, subtitle }) {
   return (
-    <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-6">
-      <div className="bg-white border border-[#E3E7E8] rounded-2xl p-8 shadow-xs">
+    <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+      <div className="bg-white border border-[#E3E7E8] rounded-2xl p-8 shadow-2xs">
         <span className="inline-block text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-[#142B45] text-[#B89555]">
-          Phase 2 • Module 2.3 UI Shell
+          Phase 3 • Upcoming Route
         </span>
         <h1 className="mt-4 text-2xl sm:text-3xl font-bold text-[#142B45]">{title}</h1>
         <p className="mt-2 text-sm sm:text-base text-[#5C6875]">{subtitle}</p>
       </div>
-      {showHomeExtras && (
-        <>
-          <CredentialCrest />
-          <FacilityRatingWidget />
-        </>
-      )}
     </section>
   );
 }
@@ -33,31 +27,14 @@ export default function App() {
 
         <main className="flex-1">
           <Routes>
-            <Route
-              path="/"
-              element={
-                <RoutePlaceholder
-                  title="Home"
-                  subtitle="Phase 2 design system shell complete with navigation, credential crest, 5-star facility feedback, and corner assistant. Full public pages begin in Phase 3."
-                  showHomeExtras
-                />
-              }
-            />
-            <Route
-              path="/about"
-              element={
-                <RoutePlaceholder
-                  title="About Pankaj Kumar"
-                  subtitle="Biography, experience timeline, and verified credentials route."
-                />
-              }
-            />
+            <Route path="/" element={<HomePage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route
               path="/services"
               element={
                 <RoutePlaceholder
                   title="Insurance & Financial Services"
-                  subtitle="LIC life-insurance assistance, health insurance, motor insurance, and mutual-fund-related services."
+                  subtitle="LIC life-insurance assistance, health insurance, motor insurance, and mutual-fund-related services (built in Module 3.2)."
                 />
               }
             />
@@ -66,7 +43,7 @@ export default function App() {
               element={
                 <RoutePlaceholder
                   title="Achievements & Trophy Gallery"
-                  subtitle="Milestone timeline and redacted trophy/certificate photo showcase."
+                  subtitle="Milestone timeline and redacted trophy/certificate photo showcase (built in Module 3.2)."
                 />
               }
             />
@@ -75,7 +52,7 @@ export default function App() {
               element={
                 <RoutePlaceholder
                   title="Become an Advisor"
-                  subtitle="Advisor recruitment overview, process, and candidate application route."
+                  subtitle="Advisor recruitment overview, process, and candidate application form (built in Module 3.3)."
                 />
               }
             />
@@ -84,7 +61,7 @@ export default function App() {
               element={
                 <RoutePlaceholder
                   title="Frequently Asked Questions"
-                  subtitle="General educational FAQs and non-advisory disclosures."
+                  subtitle="General educational FAQs and non-advisory disclosures (built in Module 3.4)."
                 />
               }
             />
@@ -93,7 +70,7 @@ export default function App() {
               element={
                 <RoutePlaceholder
                   title="Contact & Bokaro Office"
-                  subtitle="Plot No. KD-15, City Centre, Sector 4, Bokaro Steel City, Jharkhand."
+                  subtitle="Plot No. KD-15, City Centre, Sector 4, Bokaro Steel City, Jharkhand (built in Module 3.4)."
                 />
               }
             />
@@ -102,7 +79,7 @@ export default function App() {
               element={
                 <RoutePlaceholder
                   title="Privacy & Disclosures"
-                  subtitle="Data privacy notice, consent terms, provider boundaries, and risk disclosures."
+                  subtitle="Data privacy notice, consent terms, provider boundaries, and risk disclosures (built in Module 3.4)."
                 />
               }
             />
