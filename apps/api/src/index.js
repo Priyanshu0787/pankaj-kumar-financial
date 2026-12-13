@@ -8,6 +8,7 @@ const publicRouter = require("./routes/public");
 const adminAuthRouter = require("./routes/adminAuth");
 const adminCmsRouter = require("./routes/adminCms");
 const adminWorkflowsRouter = require("./routes/adminWorkflows");
+const assistantRouter = require("./routes/assistant");
 
 const app = express();
 const port = Number(process.env.API_PORT) || 4000;
@@ -24,6 +25,7 @@ app.use(cookieParser());
 
 app.use("/api", healthRouter);
 app.use("/api", publicRouter);
+app.use("/api", assistantRouter);
 app.use("/api/admin", adminAuthRouter);
 app.use("/api/admin", adminCmsRouter);
 app.use("/api/admin", adminWorkflowsRouter);
